@@ -1,0 +1,200 @@
+< <!DOCTYPE html>
+<html>
+<head>
+<title>Weather forecasting</title>
+
+<style>
+body {
+    margin:0;
+    font-family: 'Segoe UI';
+    color:white;
+    transition:1s;
+}
+
+/* 🌈 Dynamic Background */
+.clear { background: linear-gradient(135deg,#4facfe,#00f2fe); }
+.clouds { background: linear-gradient(135deg,#757f9a,#d7dde8); }
+.rain { background: linear-gradient(135deg,#2c3e50,#4ca1af); }
+.night { filter: brightness(0.6); }
+
+/* 🧊 Glass UI */
+.container {
+    max-width:900px;
+    margin:40px auto;
+    padding:20px;
+    background: rgba(255,255,255,0.1);
+    backdrop-filter: blur(20px);
+    border-radius:20px;
+    text-align:center;
+}
+
+/* Search */
+.search-box input, select, button {
+    padding:10px;
+    border-radius:25px;
+    border:none;
+    margin:5px;
+}
+
+button {
+    background:orange;
+    color:white;
+    cursor:pointer;
+}
+
+/* Cards */
+.forecast {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+}
+
+.card {
+    background: rgba(255,255,255,0.2);
+    margin:10px;
+    padding:15px;
+    border-radius:15px;
+    width:140px;
+    transition:0.3s;
+}
+
+.card:hover {
+    transform: scale(1.1);
+}
+</style>
+</head>
+
+<body class="clear">
+
+<div class="container">
+
+<h1>🌦️ Weather forecasting</h1>
+
+<div class="search-box">
+    <input id="city" placeholder="Enter city">
+
+    <select id="country">
+        <option value="">🌍 All</option>
+        <option value="IN">India</option>
+        <option value="US">USA</option>
+        <option value="GB">UK</option>
+        <option value="ALL">countries</option>
+    </select>
+
+    <button onclick="getWeather()">Search</button>
+    <button onclick="getLocation()">📍</button>
+    <button onclick="voice()">🎤</button>
+</div>
+
+<div id="current"></div>
+<div class="forecast" id="forecast"></div>
+
+</div>
+
+<script>
+const key="5d7ddb05af9a524454de80781928d1d3";
+
+// 🔊 Voice
+function speak(text){
+    let s=new SpeechSynthesisUtterance(text);
+    s.lang="en-IN";
+    speechSynthesis.cancel();
+    speechSynthesis.speak(s);
+}
+
+// 🎤 Voice input
+function voice(){
+    let rec=new webkitSpeechRecognition();
+    rec.lang="en-IN";
+    rec.start();
+
+    speak("Speak city name");
+
+    rec.onresult=e=>{
+        let city=e.results[0][0].transcript;
+        document.getElementById("city").value=city;
+        fetchWeather(city);
+    };
+}
+
+// 📍 GPS
+function getLocation(){
+navigator.geolocation.getCurrentPosition(pos=>{
+    fetchWeather(`${pos.coords.latitude},${pos.coords.longitude}`,true);
+});
+}
+
+// 🔍 Search
+function getWeather(){
+    let city=document.getElementById("city").value;
+    let country=document.getElementById("country").value;
+
+    if(!city) return alert("Enter city");
+
+    let q=country? city+","+country:city;
+    fetchWeather(q);
+}
+
+// 🌦️ Weather
+async function fetchWeather(q,isCoord=false){
+
+let url=isCoord
+?`https://api.openweathermap.org/data/2.5/forecast?lat=${q.split(',')[0]}&lon=${q.split(',')[1]}&appid=${key}&units=metric`
+:`https://api.openweathermap.org/data/2.5/forecast?q=${q}&appid=${key}&units=metric`;
+
+let data=await (await fetch(url)).json();
+
+if(data.cod!="200") return alert("City not found");
+
+let now=data.list[0];
+
+// 🌈 Background change
+let condition=now.weather[0].main.toLowerCase();
+document.body.className="";
+if(condition.includes("rain")) document.body.classList.add("rain");
+else if(condition.includes("cloud")) document.body.classList.add("clouds");
+else document.body.classList.add("clear");
+
+// 🌙 Night mode
+let hour=new Date().getHours();
+if(hour>18 || hour<6) document.body.classList.add("night");
+
+// CURRENT
+document.getElementById("current").innerHTML=`
+<h2>${data.city.name}</h2>
+<h1>${now.main.temp}°C</h1>
+<p>${now.weather[0].description}</p>
+<p>💧 Humidity: ${now.main.humidity}%</p>
+<p>💨 Wind: ${now.wind.speed} m/s</p>
+<p>🌡️ Feels like: ${now.main.feels_like}°C</p>
+`;
+
+speak(`Weather in ${data.city.name} is ${now.weather[0].description} with temperature ${now.main.temp} degree Celsius`);
+
+// 5 DAY CARDS
+let html="";
+for(let i=0;i<data.list.length;i+=8){
+    let d=data.list[i];
+
+    html+=`
+    <div class="card">
+        <h4>${new Date(d.dt_txt).toDateString().slice(0,10)}</h4>
+        <h3>${d.main.temp}°C</h3>
+        <p>${d.weather[0].main}</p>
+    </div>
+    `;
+}
+
+document.getElementById("forecast").innerHTML=html;
+}
+
+// Welcome voice
+window.onload=()=>{
+    setTimeout(()=>{
+        speak("Welcome to smart weather app");
+    },1000);
+}
+</script>
+
+</body>
+</html>
